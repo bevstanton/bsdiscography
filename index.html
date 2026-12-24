@@ -12,6 +12,58 @@
     color: #1a1a1a;
   }
 
+  /* Controls Bar: Filter Tabs + Search Input */
+  .discog-controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .discog-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .discog-tab {
+    padding: 6px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background-color: #f0f0f0;
+    color: #444444;
+    border: 1px solid #dddddd;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .discog-tab:hover {
+    background-color: #e2e2e2;
+  }
+
+  .discog-tab.active {
+    background-color: #1a1a1a;
+    color: #ffffff;
+    border-color: #1a1a1a;
+  }
+
+  .discog-search {
+    padding: 8px 14px;
+    font-size: 0.9rem;
+    border: 1px solid #cccccc;
+    border-radius: 6px;
+    min-width: 240px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .discog-search:focus {
+    border-color: #1a1a1a;
+  }
+
   /* CSS Grid Layout: Cover | Date | Artist | Title | Type | Listen */
   .discog-row {
     display: grid;
@@ -86,8 +138,23 @@
     opacity: 0.8;
   }
 
+  .discog-empty {
+    padding: 24px 16px;
+    text-align: center;
+    color: #666666;
+    font-size: 0.95rem;
+  }
+
   /* Mobile Responsive Card Layout */
   @media (max-width: 768px) {
+    .discog-controls {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .discog-search {
+      width: 100%;
+      box-sizing: border-box;
+    }
     .discog-header {
       display: none;
     }
@@ -113,6 +180,11 @@
 <body>
 
 <div class="discog-wrapper" id="discography">
+  <div class="discog-controls">
+    <div class="discog-tabs" id="discog-tabs"></div>
+    <input type="text" class="discog-search" id="discog-search" placeholder="Search artist, title, year...">
+  </div>
+
   <div class="discog-row discog-header">
     <div>Cover</div>
     <div>Date</div>
@@ -126,6 +198,10 @@
 
 <script>
   const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSsUutC8iV7h545s3IgMDCtQJL5kvaY_p55mR_XCSi_tegcC57P3D9vLfq-0WWGeU4a_1QC5YtnD-aK/pub?gid=0&single=true&output=csv";
+
+  let allReleases = [];
+  let activeType = "All";
+  let searchQuery = "";
 
   function parseCSV(text) {
     const rows = [];
@@ -146,6 +222,61 @@
     return rows;
   }
 
+  function renderTabs() {
+    const tabsContainer = document.getElementById("discog-tabs");
+    // Collect unique release types from Column E
+    const types = ["All", ...new Set(allReleases.map(item => item.type).filter(Boolean))];
+    
+    tabsContainer.innerHTML = "";
+    types.forEach(type => {
+      const btn = document.createElement("button");
+      btn.className = "discog-tab" + (type === activeType ? " active" : "");
+      btn.textContent = type;
+      btn.addEventListener("click", () => {
+        activeType = type;
+        document.querySelectorAll(".discog-tab").forEach(t => t.classList.remove("active"));
+        btn.classList.add("active");
+        renderRows();
+      });
+      tabsContainer.appendChild(btn);
+    });
+  }
+
+  function renderRows() {
+    const container = document.getElementById("discog-body");
+    const q = searchQuery.toLowerCase();
+
+    const filtered = allReleases.filter(item => {
+      const matchesType = (activeType === "All") || (item.type.toLowerCase() === activeType.toLowerCase());
+      const matchesSearch = !q ||
+        item.artist.toLowerCase().includes(q) ||
+        item.title.toLowerCase().includes(q) ||
+        item.date.toLowerCase().includes(q) ||
+        item.type.toLowerCase().includes(q);
+      return matchesType && matchesSearch;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="discog-empty">No releases match your filter.</div>`;
+      return;
+    }
+
+    container.innerHTML = "";
+    filtered.forEach(item => {
+      const rowEl = document.createElement("div");
+      rowEl.className = "discog-row discog-item";
+      rowEl.innerHTML = `
+        <img class="discog-cover" src="${item.cover}" alt="${item.title || 'Cover Art'}" loading="lazy">
+        <div class="discog-date">${item.date}</div>
+        <div class="discog-artist">${item.artist}</div>
+        <div class="discog-title">${item.title}</div>
+        <div>${item.type ? `<span class="discog-badge">${item.type}</span>` : ''}</div>
+        <div>${item.listen ? `<a class="discog-btn" href="${item.listen}" target="_blank" rel="noopener noreferrer">Listen</a>` : ''}</div>
+      `;
+      container.appendChild(rowEl);
+    });
+  }
+
   async function loadDiscography() {
     const container = document.getElementById("discog-body");
     try {
@@ -154,34 +285,31 @@
       const csvText = await response.text();
       const rows = parseCSV(csvText);
 
-      // Skip Row 1 (Headers)
-      const dataRows = rows.slice(1);
-      container.innerHTML = "";
+      // Map rows into objects (skipping header row)
+      allReleases = rows.slice(1).map(cols => ({
+        cover:  cols[0] || "",
+        date:   cols[1] || "",
+        artist: cols[2] || "",
+        title:  cols[3] || "",
+        type:   cols[4] || "",
+        listen: cols[5] || ""
+      }));
 
-      dataRows.forEach(cols => {
-        const [cover, date, artist, title, type, listen] = cols;
-
-        const rowEl = document.createElement("div");
-        rowEl.className = "discog-row discog-item";
-        rowEl.innerHTML = `
-          <img class="discog-cover" src="${cover || ''}" alt="${title || 'Cover Art'}" loading="lazy">
-          <div class="discog-date">${date || ''}</div>
-          <div class="discog-artist">${artist || ''}</div>
-          <div class="discog-title">${title || ''}</div>
-          <div>${type ? `<span class="discog-badge">${type}</span>` : ''}</div>
-          <div>${listen ? `<a class="discog-btn" href="${listen}" target="_blank" rel="noopener noreferrer">Listen</a>` : ''}</div>
-        `;
-        container.appendChild(rowEl);
-      });
+      renderTabs();
+      renderRows();
     } catch (err) {
       container.innerHTML = "Unable to load discography.";
       console.error(err);
     }
   }
 
+  document.getElementById("discog-search").addEventListener("input", (e) => {
+    searchQuery = e.target.value;
+    renderRows();
+  });
+
   loadDiscography();
 </script>
-
 
 </body>
 </html>
