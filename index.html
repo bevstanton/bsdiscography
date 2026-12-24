@@ -182,7 +182,7 @@
 <div class="discog-wrapper" id="discography">
   <div class="discog-controls">
     <div class="discog-tabs" id="discog-tabs"></div>
-    <input type="text" class="discog-search" id="discog-search" placeholder="Search artist, title, year...">
+    <input type="text" class="discog-search" id="discog-search" placeholder="Search title, year, type...">
   </div>
 
   <div class="discog-row discog-header">
@@ -200,7 +200,7 @@
   const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSsUutC8iV7h545s3IgMDCtQJL5kvaY_p55mR_XCSi_tegcC57P3D9vLfq-0WWGeU4a_1QC5YtnD-aK/pub?gid=0&single=true&output=csv";
 
   let allReleases = [];
-  let activeType = "All";
+  let activeArtist = "All";
   let searchQuery = "";
 
   function parseCSV(text) {
@@ -224,16 +224,16 @@
 
   function renderTabs() {
     const tabsContainer = document.getElementById("discog-tabs");
-    // Collect unique release types from Column E
-    const types = ["All", ...new Set(allReleases.map(item => item.type).filter(Boolean))];
+    // Collect unique artists from Column C
+    const artists = ["All", ...new Set(allReleases.map(item => item.artist).filter(Boolean))];
     
     tabsContainer.innerHTML = "";
-    types.forEach(type => {
+    artists.forEach(artist => {
       const btn = document.createElement("button");
-      btn.className = "discog-tab" + (type === activeType ? " active" : "");
-      btn.textContent = type;
+      btn.className = "discog-tab" + (artist === activeArtist ? " active" : "");
+      btn.textContent = artist;
       btn.addEventListener("click", () => {
-        activeType = type;
+        activeArtist = artist;
         document.querySelectorAll(".discog-tab").forEach(t => t.classList.remove("active"));
         btn.classList.add("active");
         renderRows();
@@ -247,13 +247,13 @@
     const q = searchQuery.toLowerCase();
 
     const filtered = allReleases.filter(item => {
-      const matchesType = (activeType === "All") || (item.type.toLowerCase() === activeType.toLowerCase());
+      const matchesArtist = (activeArtist === "All") || (item.artist.toLowerCase() === activeArtist.toLowerCase());
       const matchesSearch = !q ||
         item.artist.toLowerCase().includes(q) ||
         item.title.toLowerCase().includes(q) ||
         item.date.toLowerCase().includes(q) ||
         item.type.toLowerCase().includes(q);
-      return matchesType && matchesSearch;
+      return matchesArtist && matchesSearch;
     });
 
     if (filtered.length === 0) {
