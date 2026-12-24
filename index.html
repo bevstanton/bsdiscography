@@ -125,47 +125,61 @@
 </div>
 
 <script>
-  const PUB_ID = "https://google.com{SHEET_ID}/gviz/tq?tqx=responseHandler:renderDiscography&gid=0";
+  const CSV_URL = "https://google.com";
 
-  window.renderDiscography = function(json) {
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], cell = "", inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const char = text[i], next = text[i + 1];
+      if (char === '"' && inQuotes && next === '"') { cell += '"'; i++; }
+      else if (char === '"') { inQuotes = !inQuotes; }
+      else if (char === ',' && !inQuotes) { row.push(cell.trim()); cell = ""; }
+      else if ((char === '\r' || char === '\n') && !inQuotes) {
+        if (char === '\r' && next === '\n') i++;
+        row.push(cell.trim());
+        if (row.some(c => c !== "")) rows.push(row);
+        row = []; cell = "";
+      } else { cell += char; }
+    }
+    if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+    return rows;
+  }
+
+  async function loadDiscography() {
     const container = document.getElementById("discog-body");
-    container.innerHTML = "";
+    try {
+      const response = await fetch(CSV_URL);
+      if (!response.ok) throw new Error("Network response was not ok");
+      const csvText = await response.text();
+      const rows = parseCSV(csvText);
 
-    const rows = json.table.rows;
-    rows.forEach(r => {
-      const val = (idx) => (r.c[idx] && r.c[idx].v !== null) ? String(r.c[idx].v).trim() : "";
+      // Skip Row 1 (Headers)
+      const dataRows = rows.slice(1);
+      container.innerHTML = "";
 
-      const cover  = val(0); // Column A: Cover Art
-      const date   = val(1); // Column B: Release Date
-      const artist = val(2); // Column C: Artist
-      const title  = val(3); // Column D: Title
-      const type   = val(4); // Column E: Type
-      const listen = val(5); // Column F: Listen
+      dataRows.forEach(cols => {
+        const [cover, date, artist, title, type, listen] = cols;
 
-      // Skip header row if included in data
-      if (title === "Title" && artist === "Artist") return;
+        const rowEl = document.createElement("div");
+        rowEl.className = "discog-row discog-item";
+        rowEl.innerHTML = `
+          <img class="discog-cover" src="${cover || ''}" alt="${title || 'Cover Art'}" loading="lazy">
+          <div class="discog-date">${date || ''}</div>
+          <div class="discog-artist">${artist || ''}</div>
+          <div class="discog-title">${title || ''}</div>
+          <div>${type ? `<span class="discog-badge">${type}</span>` : ''}</div>
+          <div>${listen ? `<a class="discog-btn" href="${listen}" target="_blank" rel="noopener noreferrer">Listen</a>` : ''}</div>
+        `;
+        container.appendChild(rowEl);
+      });
+    } catch (err) {
+      container.innerHTML = "Unable to load discography.";
+      console.error(err);
+    }
+  }
 
-      const rowEl = document.createElement("div");
-      rowEl.className = "discog-row discog-item";
-      rowEl.innerHTML = `
-        <img class="discog-cover" src="${cover}" alt="${title || 'Cover Art'}" loading="lazy">
-        <div class="discog-date">${date}</div>
-        <div class="discog-artist">${artist}</div>
-        <div class="discog-title">${title}</div>
-        <div>${type ? `<span class="discog-badge">${type}</span>` : ''}</div>
-        <div>${listen ? `<a class="discog-btn" href="${listen}" target="_blank" rel="noopener noreferrer">Listen</a>` : ''}</div>
-      `;
-      container.appendChild(rowEl);
-    });
-  };
-
-  // Load Google Sheet via JSONP to avoid CORS errors
-  const script = document.createElement("script");
-  script.src = `https://google.com{SHEET_ID}/gviz/tq?tqx=responseHandler:renderDiscography&gid=0`;
-  script.onerror = function() {
-    document.getElementById("discog-body").innerHTML = "Unable to load discography. Please verify the sheet is published to the web.";
-  };
-  document.body.appendChild(script);
+  loadDiscography();
 </script>
 
 
