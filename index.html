@@ -125,7 +125,7 @@
 </div>
 
 <script>
-  const PUB_ID = "2PACX-1vSsUutC8iV7h545s3IgMDCtQJL5kvaY_p55mR_XCSi_tegcC57P3D9vLfq-0WWGeU4a_1QC5YtnD-aK";
+  const PUB_ID = "https://google.com{SHEET_ID}/gviz/tq?tqx=responseHandler:renderDiscography&gid=0";
 
   window.renderDiscography = function(json) {
     const container = document.getElementById("discog-body");
@@ -161,7 +161,7 @@
 
   // Load Google Sheet via JSONP to avoid CORS errors
   const script = document.createElement("script");
-  script.src = `https://google.com{PUB_ID}/gviz/tq?tqx=responseHandler:renderDiscography&gid=0`;
+  script.src = `https://google.com{SHEET_ID}/gviz/tq?tqx=responseHandler:renderDiscography&gid=0`;
   script.onerror = function() {
     document.getElementById("discog-body").innerHTML = "Unable to load discography. Please verify the sheet is published to the web.";
   };
